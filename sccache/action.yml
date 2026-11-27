@@ -1,0 +1,26 @@
+name: Setup sccache with R2
+description: Install sccache and configure it against a Cloudflare R2 URL; skips when r2-url is empty.
+
+inputs:
+  r2-url:
+    description: Cloudflare R2 URL (https://[key:secret@]<acct>.r2.cloudflarestorage.com/<bucket>[/prefix][?rw_mode=READ_ONLY]). Empty skips setup.
+    required: false
+    default: ''
+
+runs:
+  using: composite
+  steps:
+    - uses: mozilla-actions/sccache-action@v0.0.11
+      if: ${{ inputs.r2-url != '' }}
+
+    - name: Configure and start sccache
+      if: ${{ inputs.r2-url != '' }}
+      shell: bash
+      env:
+        R2_URL: ${{ inputs.r2-url }}
+        SCRIPT: ${{ github.action_path }}/configure.py
+      run: |
+        for p in python3 python; do
+          if "$p" -c "import sys" >/dev/null 2>&1; then exec "$p" "$SCRIPT"; fi
+        done
+        echo "No working Python interpreter found" >&2; exit 1

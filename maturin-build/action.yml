@@ -1,0 +1,57 @@
+name: Build wheels with maturin
+description: Install maturin (and patchelf/ziglang/cargo-zigbuild on Linux) at a fixed deterministic path so sccache hits across --zig runs, then run maturin.
+
+inputs:
+  command:
+    description: Maturin subcommand (`build`, `sdist`, `publish`, or `setup` to only install tools onto PATH).
+    required: false
+    default: build
+  args:
+    description: Extra arguments passed to maturin.
+    required: false
+    default: ''
+  manylinux:
+    description: Linux manylinux tag (e.g. `2_31`); passed as `--manylinux` on Linux builds and ignored elsewhere.
+    required: false
+    default: ''
+  target:
+    description: Optional Rust target triple; installed via rustup if missing and passed as `--target`.
+    required: false
+    default: ''
+  zig:
+    description: Set to `true` to install `ziglang` and `cargo-zigbuild` on Linux (also auto-enabled when `--zig` is in `args`).
+    required: false
+    default: ''
+  working-directory:
+    description: Directory to run maturin in.
+    required: false
+    default: .
+
+runs:
+  using: composite
+  steps:
+    - id: check-uv
+      shell: bash
+      run: |
+        if command -v uv >/dev/null 2>&1; then
+          echo "installed=true" >> "$GITHUB_OUTPUT"
+        fi
+
+    - uses: AnswerDotAI/workflows/setup-uv@master
+      if: steps.check-uv.outputs.installed != 'true'
+
+    - name: Install tools and run maturin
+      shell: bash
+      env:
+        INPUT_COMMAND: ${{ inputs.command }}
+        INPUT_ARGS: ${{ inputs.args }}
+        INPUT_MANYLINUX: ${{ inputs.manylinux }}
+        INPUT_TARGET: ${{ inputs.target }}
+        INPUT_ZIG: ${{ inputs.zig }}
+        INPUT_WORKDIR: ${{ inputs.working-directory }}
+        SCRIPT: ${{ github.action_path }}/run.py
+      run: |
+        for p in python3 python; do
+          if "$p" -c "import sys" >/dev/null 2>&1; then exec "$p" "$SCRIPT"; fi
+        done
+        echo "No working Python interpreter found" >&2; exit 1

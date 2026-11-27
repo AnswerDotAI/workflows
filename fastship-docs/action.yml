@@ -1,0 +1,66 @@
+name: Fastship Docs
+description: Build a pure-Markdown Quarto documentation site with ship-docs and deploy it to GitHub Pages.
+
+inputs:
+  python-version:
+    description: Python version to install for rendering docs.
+    required: false
+    default: '3.13'
+  r2-url:
+    description: Optional Cloudflare R2 URL for sccache on Rust/maturin repos.
+    required: false
+    default: ''
+
+outputs:
+  page_url:
+    description: Deployed GitHub Pages URL.
+    value: ${{ steps.deployment.outputs.page_url }}
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/checkout@v7
+
+    - uses: AnswerDotAI/workflows/setup-uv@master
+
+    - uses: actions/setup-python@v7
+      with:
+        python-version: ${{ inputs.python-version }}
+
+    - name: Install fastship
+      shell: bash
+      run: |
+        if [ -f fastship/docs.py ]; then
+          uv pip install --system -e ".[docs]"
+        else
+          uv pip install --system "fastship[docs]"
+        fi
+
+    - id: detect
+      shell: bash
+      run: ship-docs --detect >> "$GITHUB_OUTPUT"
+
+    - uses: dtolnay/rust-toolchain@stable
+      if: steps.detect.outputs.rust == 'true'
+
+    - uses: AnswerDotAI/workflows/sccache@master
+      if: steps.detect.outputs.rust == 'true'
+      with:
+        r2-url: ${{ inputs.r2-url }}
+
+    - name: Install package
+      shell: bash
+      run: ship-docs --install
+
+    - uses: quarto-dev/quarto-actions/setup@v2
+
+    - name: Build docs
+      shell: bash
+      run: ship-docs --out _docs
+
+    - uses: actions/upload-pages-artifact@v5
+      with:
+        path: _docs
+
+    - id: deployment
+      uses: actions/deploy-pages@v5
