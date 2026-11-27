@@ -6,8 +6,20 @@ inputs:
     description: Python version to install for rendering docs.
     required: false
     default: '3.13'
+  fastship:
+    description: Package specifier passed to `uv pip install --system` for fastship.
+    required: false
+    default: 'fastship[docs]'
+  install:
+    description: Shell command to install the project package before running `ship-docs` (empty to skip).
+    required: false
+    default: 'uv pip install --system -e .'
+  rust:
+    description: Set to `true` to install the stable Rust toolchain and configure sccache.
+    required: false
+    default: 'false'
   r2-url:
-    description: Optional Cloudflare R2 URL for sccache on Rust/maturin repos.
+    description: Optional Cloudflare R2 URL for sccache when `rust` is `true`.
     required: false
     default: ''
 
@@ -30,27 +42,21 @@ runs:
     - name: Install fastship
       shell: bash
       run: |
-        if [ -f fastship/docs.py ]; then
-          uv pip install --system -e ".[docs]"
-        else
-          uv pip install --system "fastship[docs]"
-        fi
-
-    - id: detect
-      shell: bash
-      run: ship-docs --detect >> "$GITHUB_OUTPUT"
+        set -f
+        uv pip install --system ${{ inputs.fastship }}
 
     - uses: dtolnay/rust-toolchain@stable
-      if: steps.detect.outputs.rust == 'true'
+      if: inputs.rust == 'true'
 
     - uses: AnswerDotAI/workflows/sccache@master
-      if: steps.detect.outputs.rust == 'true'
+      if: inputs.rust == 'true'
       with:
         r2-url: ${{ inputs.r2-url }}
 
     - name: Install package
+      if: inputs.install != ''
       shell: bash
-      run: ship-docs --install
+      run: ${{ inputs.install }}
 
     - uses: quarto-dev/quarto-actions/setup@v2
 
