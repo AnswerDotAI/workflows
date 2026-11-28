@@ -15,11 +15,11 @@ inputs:
     required: false
     default: 'uv pip install --system -e .'
   rust:
-    description: Set to `true` to install the stable Rust toolchain and configure sccache.
+    description: Install the stable Rust toolchain and configure sccache (`auto` enables when `r2-url` is set or `Cargo.toml` exists; `true` or `false` overrides).
     required: false
-    default: 'false'
+    default: 'auto'
   r2-url:
-    description: Optional Cloudflare R2 URL for sccache when `rust` is `true`.
+    description: Optional Cloudflare R2 URL for sccache when Rust is enabled.
     required: false
     default: ''
 
@@ -45,11 +45,23 @@ runs:
         set -f
         uv pip install --system ${{ inputs.fastship }}
 
+    - id: detect
+      shell: bash
+      env:
+        RUST_INPUT: ${{ inputs.rust }}
+        R2_URL: ${{ inputs.r2-url }}
+      run: |
+        if [[ "$RUST_INPUT" == "true" || ( "$RUST_INPUT" == "auto" && ( -n "$R2_URL" || -f Cargo.toml ) ) ]]; then
+          echo "rust=true" >> "$GITHUB_OUTPUT"
+        else
+          echo "rust=false" >> "$GITHUB_OUTPUT"
+        fi
+
     - uses: dtolnay/rust-toolchain@stable
-      if: inputs.rust == 'true'
+      if: steps.detect.outputs.rust == 'true'
 
     - uses: AnswerDotAI/workflows/sccache@master
-      if: inputs.rust == 'true'
+      if: steps.detect.outputs.rust == 'true'
       with:
         r2-url: ${{ inputs.r2-url }}
 

@@ -33,7 +33,7 @@ Installs `maturin` (plus `patchelf`, `ziglang`, and `cargo-zigbuild` on Linux wh
 
 ## `fastship-docs`
 
-Builds a pure-Markdown Quarto documentation site with `ship-docs` (no Jupyter) and deploys it to GitHub Pages. Optional inputs: `python-version` (default `'3.13'`), `fastship` (default `'fastship[docs]'`), `install` (default `'uv pip install --system -e .'`; pass `''` to skip package install), `rust` (default `'false'`), and `r2-url` (default `''`, used for `sccache` when `rust` is `'true'`). Output: `page_url`.
+Builds a pure-Markdown Quarto documentation site with `ship-docs` (no Jupyter) and deploys it to GitHub Pages. Optional inputs: `python-version` (default `'3.13'`), `fastship` (default `'fastship[docs]'`), `install` (default `'uv pip install --system -e .'`; pass `''` to skip package install), `rust` (default `'auto'`, enabled when `r2-url` is set or `Cargo.toml` exists; pass `'true'` or `'false'` to override), and `r2-url` (default `''`, used for `sccache` when Rust is enabled). Output: `page_url`.
 
 ```yaml
 name: Docs
@@ -63,17 +63,13 @@ jobs:
         uses: AnswerDotAI/workflows/fastship-docs@master
 ```
 
-For Rust/maturin repositories, enable `rust` and pass `r2-url` (and override `install` when using `fastws.build_backend` + `cargo develop`):
+For Rust/maturin repositories, pass `r2-url` (Rust and `sccache` enable automatically when `Cargo.toml` exists or `r2-url` is set; override `install` only if you need a custom build step):
 
 ```yaml
       - id: docs
         uses: AnswerDotAI/workflows/fastship-docs@master
         with:
-          rust: 'true'
           r2-url: ${{ secrets.SCCACHE_R2 }}
-          install: |
-            uv pip install --system --config-settings-package my-project:metadata-only=1 -e . fastws-cli
-            cargo develop
 ```
 
 For pure-Markdown or crate-only repositories without a Python package to install, pass `install: ''`.
