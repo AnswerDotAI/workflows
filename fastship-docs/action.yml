@@ -9,7 +9,7 @@ inputs:
   fastship:
     description: Package specifier passed to `uv pip install --system` for fastship.
     required: false
-    default: 'fastship[docs]'
+    default: 'fastship[docs]>=0.1.13'
   install:
     description: Shell command to install the project package before running `ship-docs` (empty to skip).
     required: false
@@ -76,9 +76,26 @@ runs:
       shell: bash
       run: ship-docs --out _docs
 
-    - uses: actions/upload-pages-artifact@v5
+    - id: upload
+      uses: actions/upload-pages-artifact@v5
       with:
         path: _docs
+
+    - name: Wait for pages artifact
+      shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+        ARTIFACT_ID: ${{ steps.upload.outputs.artifact_id }}
+      run: |
+        url="$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts?name=github-pages"
+        for i in $(seq 1 15); do
+          if curl -fsSL -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" "$url" \
+            | grep -Eq "\"id\":[[:space:]]*${ARTIFACT_ID}([^0-9]|$)"; then
+            exit 0
+          fi
+          sleep 2
+        done
+        echo "::warning::Pages artifact $ARTIFACT_ID not visible in list API after 30s; proceeding to deploy"
 
     - id: deployment
       uses: actions/deploy-pages@v5

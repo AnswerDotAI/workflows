@@ -33,7 +33,7 @@ Installs `maturin` (plus `patchelf`, `ziglang`, and `cargo-zigbuild` on Linux wh
 
 ## `fastship-docs`
 
-Builds a pure-Markdown Quarto documentation site with `ship-docs` (no Jupyter) and deploys it to GitHub Pages. Optional inputs: `python-version` (default `'3.13'`), `fastship` (default `'fastship[docs]'`), `install` (default `'uv pip install --system -e .'`; pass `''` to skip package install), `rust` (default `'auto'`, enabled when `r2-url` is set or `Cargo.toml` exists; pass `'true'` or `'false'` to override), and `r2-url` (default `''`, used for `sccache` when Rust is enabled). Output: `page_url`.
+Builds a pure-Markdown Quarto documentation site with `ship-docs` (no Jupyter) and deploys it to GitHub Pages. Optional inputs: `python-version` (default `'3.13'`), `fastship` (default `'fastship[docs]>=0.1.13'`), `install` (default `'uv pip install --system -e .'`; pass `''` to skip package install), `rust` (default `'auto'`, enabled when `r2-url` is set or `Cargo.toml` exists; pass `'true'` or `'false'` to override), and `r2-url` (default `''`, used for `sccache` when Rust is enabled). Output: `page_url`.
 
 ```yaml
 name: Docs
