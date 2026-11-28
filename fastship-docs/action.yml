@@ -26,7 +26,7 @@ inputs:
 outputs:
   page_url:
     description: Deployed GitHub Pages URL.
-    value: ${{ steps.deployment.outputs.page_url }}
+    value: ${{ steps.deployment.outputs.page_url || steps.deployment_retry.outputs.page_url }}
 
 runs:
   using: composite
@@ -76,26 +76,19 @@ runs:
       shell: bash
       run: ship-docs --out _docs
 
-    - id: upload
-      uses: actions/upload-pages-artifact@v5
+    - uses: actions/upload-pages-artifact@v5
       with:
         path: _docs
 
-    - name: Wait for pages artifact
-      shell: bash
-      env:
-        GH_TOKEN: ${{ github.token }}
-        ARTIFACT_ID: ${{ steps.upload.outputs.artifact_id }}
-      run: |
-        url="$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts?name=github-pages"
-        for i in $(seq 1 15); do
-          if curl -fsSL -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" "$url" \
-            | grep -Eq "\"id\":[[:space:]]*${ARTIFACT_ID}([^0-9]|$)"; then
-            exit 0
-          fi
-          sleep 2
-        done
-        echo "::warning::Pages artifact $ARTIFACT_ID not visible in list API after 30s; proceeding to deploy"
-
     - id: deployment
+      uses: actions/deploy-pages@v5
+      continue-on-error: true
+
+    - name: Wait before deploy retry
+      if: steps.deployment.outcome == 'failure'
+      shell: bash
+      run: sleep 5
+
+    - id: deployment_retry
+      if: steps.deployment.outcome == 'failure'
       uses: actions/deploy-pages@v5
