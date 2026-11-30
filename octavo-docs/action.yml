@@ -46,8 +46,6 @@ runs:
     - uses: actions/checkout@v7
 
     - uses: AnswerDotAI/workflows/setup-uv@master
-
-    - uses: actions/setup-python@v7
       with:
         python-version: ${{ inputs.python-version }}
 

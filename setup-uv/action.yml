@@ -1,7 +1,30 @@
 name: Setup uv
-description: Install uv using the organization's pinned astral-sh/setup-uv release.
+description: Set up uv, optional Python interpreter, and CPU PyTorch default.
+
+inputs:
+  python-version:
+    description: Python version to install with actions/setup-python and pass to setup-uv (leave empty to keep the runner's Python).
+    required: false
+    default: ''
+  enable-cache:
+    description: Enable the GitHub Actions cache for uv ('auto', 'true', or 'false').
+    required: false
+    default: 'auto'
 
 runs:
   using: composite
   steps:
-    - uses: astral-sh/setup-uv@v10.4.0
+    - uses: actions/setup-python@v7
+      if: inputs.python-version != ''
+      with:
+        python-version: ${{ inputs.python-version }}
+
+    - uses: astral-sh/setup-uv@v10
+      with:
+        python-version: ${{ inputs.python-version }}
+        enable-cache: ${{ inputs.enable-cache }}
+
+    - name: Default PyTorch to CPU
+      if: env.UV_TORCH_BACKEND == ''
+      shell: bash
+      run: echo "UV_TORCH_BACKEND=cpu" >> "$GITHUB_ENV"

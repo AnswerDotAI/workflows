@@ -21,40 +21,37 @@ inputs:
     description: 'Install prerelease nbdev/execnb from master?'
     required: false
     default: ''
-  torch_cpu:
-    description: "Install PyTorch CPU instead of PyTorch Cuda.  Has no effect if PyTorch isn't a requirement.  Enabled by defaut."
+  python-version:
+    description: 'Version of python to set up'
     required: false
-    default: true
+    default: '3.12'
 
 runs:
   using: "composite"
   steps:
     - uses: actions/checkout@v7
-    - uses: actions/setup-python@v6
+    - uses: AnswerDotAI/workflows/setup-uv@master
+      with:
+        python-version: ${{ inputs.python-version }}
     - name: Install deps, build docs, and sync
       env:
         SSH_KEY: ${{ inputs.ssh_key }}
         USE_PRE: ${{ inputs.pre }}
         delete: "${{ inputs.delete }}"
-        TORCH_CPU: "${{ inputs.torch_cpu }}"
       run: |
         mkdir -p ~/.ssh
         chmod 700 ~/.ssh
         echo "$SSH_KEY" > ~/.ssh/id_rsa
         echo -e 'Host *\n  StrictHostKeyChecking no' > ~/.ssh/config
         chmod 600 ~/.ssh/*
-        python -m pip install -q --upgrade pip
-        if [ $USE_PRE ]; then
-          pip install -Uq git+https://github.com/fastai/fastcore.git
-          pip install -Uq git+https://github.com/fastai/execnb.git
-          pip install -Uq git+https://github.com/fastai/nbdev.git
+        if [ -n "$USE_PRE" ]; then
+          uv pip install --system \
+            git+https://github.com/fastai/fastcore.git \
+            git+https://github.com/fastai/execnb.git \
+            git+https://github.com/fastai/nbdev.git
+          uv pip install --system -e ".[dev]"
         else
-          pip install -Uq "nbdev[exec]>=3.3.36"
-        fi
-        if [ $TORCH_CPU ]; then
-          pip install -q -e ".[dev]" --extra-index-url https://download.pytorch.org/whl/cpu
-        else
-          pip install -q -e ".[dev]"
+          uv pip install --system "nbdev[exec]>=3.3.36" -e ".[dev]"
         fi
         nbdev-docs
         rsync $(echo ${delete:+'--delete'}) -az _docs/ ${{ inputs.username }}@${{ inputs.hostname }}:${{ inputs.dest_path }}/

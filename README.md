@@ -4,10 +4,12 @@
 
 ## `setup-uv`
 
-Installs `uv` using the organization's pinned `astral-sh/setup-uv` release.
+Installs `uv` via `astral-sh/setup-uv@v10`, optionally sets up Python (`actions/setup-python@v7`) when `python-version` is provided, forwards `enable-cache` (default `'auto'`), and exports `UV_TORCH_BACKEND=cpu` via `$GITHUB_ENV` unless already set.
 
 ```yaml
 - uses: AnswerDotAI/workflows/setup-uv@master
+  with:
+    python-version: '3.13'
 ```
 
 ## `sccache`

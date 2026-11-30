@@ -17,10 +17,10 @@ inputs:
     description: 'Space separated list of nbdev test flags to run that are normally ignored'
     required: false
     default: ''
-  torch_cpu:
-    description: "Install PyTorch CPU instead of PyTorch Cuda.  Has no effect if PyTorch isn't a requirement.  Enabled by defaut."
+  enable-cache:
+    description: "Enable the GitHub Actions cache for uv ('auto', 'true', or 'false')"
     required: false
-    default: true
+    default: 'auto'
   skip_checkout:
     description: "Skip checkout of repo.  Useful when the repo checkout needs to be customized by the calling workflow."
     required: false
@@ -29,10 +29,6 @@ inputs:
     description: "Check that notebooks are stripped?"
     required: false
     default: 'true'
-  uv:
-    description: "Use uv (venv + uv pip) instead of setup-python and pip?"
-    required: false
-    default: ''
   setup:
     description: "Shell commands run after install, before tests (e.g. writing config files)"
     required: false
@@ -47,47 +43,25 @@ runs:
   steps:
     - uses: actions/checkout@v7
       if: ${{ inputs.skip_checkout != 'true' }}
-    - uses: actions/setup-python@v6
-      if: ${{ inputs.uv == '' }}
+    - uses: AnswerDotAI/workflows/setup-uv@master
       with:
         python-version: ${{ inputs.version }}
-    - uses: astral-sh/setup-uv@v7
-      if: ${{ inputs.uv != '' }}
-      with:
-        enable-cache: true
+        enable-cache: ${{ inputs.enable-cache }}
     - name: Install
       env:
         USE_PRE: ${{ inputs.pre }}
-        TORCH_CPU: "${{ inputs.torch_cpu }}"
-        USE_UV: "${{ inputs.uv }}"
       shell: bash
       run: |
         set -ux
-        if [ $USE_UV ]; then
-          uv venv --python ${{ inputs.version }}
-          source .venv/bin/activate
-          PIP="uv pip"
-          TORCH_FLAGS="--torch-backend cpu --index-strategy unsafe-best-match"
-          echo "$PWD/.venv/bin" >> $GITHUB_PATH
-          echo "VIRTUAL_ENV=$PWD/.venv" >> $GITHUB_ENV
+        if [ -n "$USE_PRE" ]; then
+          uv pip install --system \
+            git+https://github.com/fastai/fastcore.git \
+            git+https://github.com/fastai/ghapi.git \
+            git+https://github.com/fastai/execnb.git \
+            git+https://github.com/fastai/nbdev.git
+          uv pip install --system -e ".[dev]"
         else
-          python -m pip install -q --upgrade pip
-          PIP="pip"
-          TORCH_FLAGS="--extra-index-url https://download.pytorch.org/whl/cpu"
-        fi
-        if [ $USE_PRE ]; then
-          $PIP install -Uq git+https://github.com/fastai/fastcore.git
-          $PIP install -Uq git+https://github.com/fastai/ghapi.git
-          $PIP install -Uq git+https://github.com/fastai/execnb.git
-          $PIP install -Uq git+https://github.com/fastai/nbdev.git
-        else
-          $PIP install -Uq "nbdev[exec]>=3.3.36"
-        fi
-        echo "Doing editable install..."
-        if [ $TORCH_CPU ]; then
-          $PIP install -q -e ".[dev]" $TORCH_FLAGS
-        else
-          $PIP install -q -e ".[dev]"
+          uv pip install --system "nbdev[exec]>=3.3.36" -e ".[dev]"
         fi
     - name: Check notebooks stripped and exported
       env:
