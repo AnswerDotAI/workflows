@@ -13,7 +13,7 @@ inputs:
   nbdev:
     description: Package specifier passed to `uv pip install --system` when `[tool.nbdev]` is present in `pyproject.toml`.
     required: false
-    default: 'nbdev>=3.3.37'
+    default: 'nbdev>=3.3.38'
   install:
     description: Shell command to install the project package before building docs (`auto` installs `.[dev]` for nbdev projects with a `dev` extra and `.` otherwise; empty skips).
     required: false

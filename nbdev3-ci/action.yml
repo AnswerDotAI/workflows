@@ -61,7 +61,7 @@ runs:
             git+https://github.com/fastai/nbdev.git
           uv pip install --system -e ".[dev]"
         else
-          uv pip install --system "nbdev[exec]>=3.3.36" -e ".[dev]"
+          uv pip install --system "nbdev[exec]>=3.3.38" -e ".[dev]"
         fi
     - name: Check notebooks stripped and exported
       env:
