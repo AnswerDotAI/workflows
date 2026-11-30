@@ -35,7 +35,7 @@ Installs `maturin` (plus `patchelf`, `ziglang`, and `cargo-zigbuild` on Linux wh
 
 ## `octavo-docs`
 
-Builds a documentation site with Octavo (`octavo-build`, or `nbdev-docs` when `[tool.nbdev]` is in `pyproject.toml`) and deploys it to GitHub Pages. Optional inputs: `python-version` (default `'3.13'`), `octavo` (default `'aai-octavo>=0.0.7'`), `nbdev` (default `'nbdev>=3.3.38'`), `install` (default `'auto'`, installing `.[dev]` for nbdev projects with a `dev` extra and `.` otherwise; pass `''` to skip package install or a custom command), `path` (default `'.'`), `output` (default `'_docs'`), `rust` (default `'auto'`, enabled when `r2-url` is set or `Cargo.toml` exists; pass `'true'` or `'false'` to override), and `r2-url` (default `''`, used for `sccache` when Rust is enabled). Output: `page_url`.
+Builds a documentation site with Octavo (`octavo-build`, or `nbdev-docs` when `[tool.nbdev]` is in `pyproject.toml`) and deploys it to GitHub Pages. Optional inputs: `python-version` (default `'3.13'`), `octavo` (default `'aai-octavo>=0.0.8'`), `nbdev` (default `'nbdev>=3.3.38'`), `install` (default `'auto'`, installing `.[dev]` for nbdev projects with a `dev` extra and `.` otherwise; pass `''` to skip package install or a custom command), `path` (default `'.'`), `output` (default `'_docs'`), `rust` (default `'auto'`, enabled when `r2-url` is set or `Cargo.toml` exists; pass `'true'` or `'false'` to override), and `r2-url` (default `''`, used for `sccache` when Rust is enabled). Output: `page_url`.
 
 ```yaml
 name: Docs

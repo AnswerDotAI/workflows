@@ -9,7 +9,7 @@ inputs:
   octavo:
     description: Package specifier passed to `uv pip install --system` for octavo.
     required: false
-    default: 'aai-octavo>=0.0.7'
+    default: 'aai-octavo>=0.0.8'
   nbdev:
     description: Package specifier passed to `uv pip install --system` when `[tool.nbdev]` is present in `pyproject.toml`.
     required: false
