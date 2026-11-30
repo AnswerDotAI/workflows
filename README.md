@@ -31,9 +31,9 @@ Installs `maturin` (plus `patchelf`, `ziglang`, and `cargo-zigbuild` on Linux wh
     manylinux: '2_31'
 ```
 
-## `fastship-docs`
+## `octavo-docs`
 
-Builds a pure-Markdown Quarto documentation site with `ship-docs` (no Jupyter) and deploys it to GitHub Pages. Optional inputs: `python-version` (default `'3.13'`), `fastship` (default `'fastship[docs]>=0.1.13'`), `install` (default `'uv pip install --system -e .'`; pass `''` to skip package install), `rust` (default `'auto'`, enabled when `r2-url` is set or `Cargo.toml` exists; pass `'true'` or `'false'` to override), and `r2-url` (default `''`, used for `sccache` when Rust is enabled). Output: `page_url`.
+Builds a documentation site with Octavo (`octavo-build`, or `nbdev-docs` when `[tool.nbdev]` is in `pyproject.toml`) and deploys it to GitHub Pages. Optional inputs: `python-version` (default `'3.13'`), `octavo` (default `'aai-octavo>=0.0.5'`), `nbdev` (default `'nbdev>=3.3.37'`), `install` (default `'auto'`, installing `.[dev]` for nbdev projects with a `dev` extra and `.` otherwise; pass `''` to skip package install or a custom command), `path` (default `'.'`), `output` (default `'_docs'`), `rust` (default `'auto'`, enabled when `r2-url` is set or `Cargo.toml` exists; pass `'true'` or `'false'` to override), and `r2-url` (default `''`, used for `sccache` when Rust is enabled). Output: `page_url`.
 
 ```yaml
 name: Docs
@@ -60,14 +60,14 @@ jobs:
       url: ${{ steps.docs.outputs.page_url }}
     steps:
       - id: docs
-        uses: AnswerDotAI/workflows/fastship-docs@master
+        uses: AnswerDotAI/workflows/octavo-docs@master
 ```
 
 For Rust/maturin repositories, pass `r2-url` (Rust and `sccache` enable automatically when `Cargo.toml` exists or `r2-url` is set; override `install` only if you need a custom build step):
 
 ```yaml
       - id: docs
-        uses: AnswerDotAI/workflows/fastship-docs@master
+        uses: AnswerDotAI/workflows/octavo-docs@master
         with:
           r2-url: ${{ secrets.SCCACHE_R2 }}
 ```

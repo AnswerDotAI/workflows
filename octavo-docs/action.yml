@@ -1,0 +1,138 @@
+name: Octavo Docs
+description: Build a documentation site with Octavo (or nbdev-docs for nbdev projects) and deploy it to GitHub Pages.
+
+inputs:
+  python-version:
+    description: Python version to install for rendering docs.
+    required: false
+    default: '3.13'
+  octavo:
+    description: Package specifier passed to `uv pip install --system` for octavo.
+    required: false
+    default: 'aai-octavo>=0.0.5'
+  nbdev:
+    description: Package specifier passed to `uv pip install --system` when `[tool.nbdev]` is present in `pyproject.toml`.
+    required: false
+    default: 'nbdev>=3.3.37'
+  install:
+    description: Shell command to install the project package before building docs (`auto` installs `.[dev]` for nbdev projects with a `dev` extra and `.` otherwise; empty skips).
+    required: false
+    default: 'auto'
+  path:
+    description: Source directory to build (defaults to `.`).
+    required: false
+    default: '.'
+  output:
+    description: Output directory to build into and deploy to GitHub Pages.
+    required: false
+    default: '_docs'
+  rust:
+    description: Install the stable Rust toolchain and configure sccache (`auto` enables when `r2-url` is set or `Cargo.toml` exists; `true` or `false` overrides).
+    required: false
+    default: 'auto'
+  r2-url:
+    description: Optional Cloudflare R2 URL for sccache when Rust is enabled.
+    required: false
+    default: ''
+
+outputs:
+  page_url:
+    description: Deployed GitHub Pages URL.
+    value: ${{ steps.deployment.outputs.page_url || steps.deployment_retry.outputs.page_url }}
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/checkout@v7
+
+    - uses: AnswerDotAI/workflows/setup-uv@master
+
+    - uses: actions/setup-python@v7
+      with:
+        python-version: ${{ inputs.python-version }}
+
+    - id: detect
+      shell: bash
+      env:
+        RUST_INPUT: ${{ inputs.rust }}
+        R2_URL: ${{ inputs.r2-url }}
+      run: |
+        if [[ "$RUST_INPUT" == "true" || ( "$RUST_INPUT" == "auto" && ( -n "$R2_URL" || -f Cargo.toml ) ) ]]; then
+          echo "rust=true" >> "$GITHUB_OUTPUT"
+        else
+          echo "rust=false" >> "$GITHUB_OUTPUT"
+        fi
+        if [[ -f pyproject.toml ]] && grep -qE '^\[tool\.nbdev\]' pyproject.toml; then
+          echo "nbdev=true" >> "$GITHUB_OUTPUT"
+          if python3 -c "import pathlib, sys, tomllib; sys.exit(0 if 'dev' in tomllib.loads(pathlib.Path('pyproject.toml').read_text()).get('project', {}).get('optional-dependencies', {}) else 1)"; then
+            echo "dev=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "dev=false" >> "$GITHUB_OUTPUT"
+          fi
+        else
+          echo "nbdev=false" >> "$GITHUB_OUTPUT"
+          echo "dev=false" >> "$GITHUB_OUTPUT"
+        fi
+
+    - name: Install octavo
+      shell: bash
+      run: |
+        set -f
+        if [[ "${{ steps.detect.outputs.nbdev }}" == "true" ]]; then
+          uv pip install --system ${{ inputs.octavo }} ${{ inputs.nbdev }}
+        else
+          uv pip install --system ${{ inputs.octavo }}
+        fi
+
+    - uses: dtolnay/rust-toolchain@stable
+      if: steps.detect.outputs.rust == 'true'
+
+    - uses: AnswerDotAI/workflows/sccache@master
+      if: steps.detect.outputs.rust == 'true'
+      with:
+        r2-url: ${{ inputs.r2-url }}
+
+    - name: Install package (auto)
+      if: inputs.install == 'auto'
+      shell: bash
+      run: |
+        if [[ "${{ steps.detect.outputs.nbdev }}" == "true" && "${{ steps.detect.outputs.dev }}" == "true" ]]; then
+          uv pip install --system -e '.[dev]'
+        else
+          uv pip install --system -e .
+        fi
+
+    - name: Install package
+      if: inputs.install != '' && inputs.install != 'auto'
+      shell: bash
+      run: ${{ inputs.install }}
+
+    - name: Build docs
+      shell: bash
+      run: |
+        if [[ "${{ steps.detect.outputs.nbdev }}" == "true" ]]; then
+          if [[ "${{ inputs.path }}" != "." ]]; then
+            nbdev-docs --path "${{ inputs.path }}"
+          else
+            nbdev-docs
+          fi
+        else
+          octavo-build "${{ inputs.path }}" --output "${{ inputs.output }}"
+        fi
+
+    - uses: actions/upload-pages-artifact@v5
+      with:
+        path: ${{ inputs.output }}
+
+    - id: deployment
+      uses: actions/deploy-pages@v5
+      continue-on-error: true
+
+    - name: Wait before deploy retry
+      if: steps.deployment.outcome == 'failure'
+      shell: bash
+      run: sleep 5
+
+    - id: deployment_retry
+      if: steps.deployment.outcome == 'failure'
+      uses: actions/deploy-pages@v5
