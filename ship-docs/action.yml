@@ -9,7 +9,7 @@ inputs:
   fastship:
     description: Package specifier passed to `uv pip install --system` for fastship (pass `''` when building fastship itself).
     required: false
-    default: 'fastship>=0.1.18'
+    default: 'fastship>=0.1.20'
   install:
     description: Shell command to install the project package before building docs (`auto` installs `.[dev]` when a `dev` extra exists, `.` when `pyproject.toml` exists, and skips otherwise; empty skips).
     required: false
