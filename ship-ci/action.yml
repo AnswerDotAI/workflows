@@ -1,0 +1,117 @@
+name: Fastship CI
+description: Check notebook cleanliness and generated-file sync, then run ship-test (notebooks, literate .py modules, and pytest).
+
+inputs:
+  python-version:
+    description: Python version to install for testing.
+    required: false
+    default: '3.13'
+  fastship:
+    description: Package specifier passed to `uv pip install --system` for fastship (pass `''` when testing fastship itself).
+    required: false
+    default: 'fastship>=0.1.18'
+  install:
+    description: Shell command to install the project package before testing (`auto` installs `.[dev]` when a `dev` extra exists, `.` when `pyproject.toml` exists, and skips otherwise; empty skips).
+    required: false
+    default: 'auto'
+  rust:
+    description: Install the stable Rust toolchain and configure sccache (`auto` enables when installing a package and `r2-url` is set or `Cargo.toml` exists; `true` or `false` overrides).
+    required: false
+    default: 'auto'
+  r2-url:
+    description: Optional Cloudflare R2 URL for sccache when Rust is enabled.
+    required: false
+    default: ''
+  enable-cache:
+    description: Enable the GitHub Actions cache for uv (`'auto'`, `'true'`, or `'false'`).
+    required: false
+    default: 'auto'
+  skip-checkout:
+    description: Skip repository checkout when the calling workflow checks out the repository itself.
+    required: false
+    default: 'false'
+  strip:
+    description: Check that notebooks are cleaned via `ship-clean`.
+    required: false
+    default: 'true'
+  check-export:
+    description: Check that tracked generated files are in sync via `ship-export`.
+    required: false
+    default: 'true'
+  skip-test:
+    description: Skip running `ship-test`.
+    required: false
+    default: 'false'
+  flags:
+    description: Space-separated test flags normally ignored that should be run.
+    required: false
+    default: ''
+  setup:
+    description: Optional shell commands run after install and before tests.
+    required: false
+    default: ''
+  test-args:
+    description: Extra arguments appended to `ship-test`.
+    required: false
+    default: ''
+
+runs:
+  using: composite
+  steps:
+    - uses: AnswerDotAI/workflows/ship-setup@master
+      with:
+        python-version: ${{ inputs.python-version }}
+        fastship: ${{ inputs.fastship }}
+        install: ${{ inputs.install }}
+        rust: ${{ inputs.rust }}
+        r2-url: ${{ inputs.r2-url }}
+        enable-cache: ${{ inputs.enable-cache }}
+        skip-checkout: ${{ inputs.skip-checkout }}
+
+    - name: Check clean and export sync
+      if: inputs.strip == 'true' || inputs.check-export == 'true'
+      env:
+        OBJC_DISABLE_INITIALIZE_FORK_SAFETY: YES
+        STRIP: ${{ inputs.strip }}
+        CHECK_EXPORT: ${{ inputs.check-export }}
+      shell: bash
+      run: |
+        set -eu
+        if [[ -n "$(git status --porcelain)" ]]; then
+          git status --short
+          git diff
+          echo "::error::git status is not clean before checks"
+          exit 1
+        fi
+        if [[ "$STRIP" == "true" ]]; then
+          ship-clean
+          if [[ -n "$(git status --porcelain)" ]]; then
+            git status --short
+            echo "::error::Unstripped notebooks detected. Run ship-clean."
+            exit 1
+          fi
+        fi
+        if [[ "$CHECK_EXPORT" == "true" ]]; then
+          ship-export
+          if [[ -n "$(git status --porcelain)" ]]; then
+            echo "::error::Generated files are out of sync. Run ship-export."
+            git status --short
+            git diff
+            exit 1
+          fi
+        fi
+
+    - name: Test
+      if: inputs.skip-test != 'true'
+      env:
+        OBJC_DISABLE_INITIALIZE_FORK_SAFETY: YES
+        FLAGS: ${{ inputs.flags }}
+      shell: bash
+      run: |
+        set -eu
+        ${{ inputs.setup }}
+        if [[ -n "$FLAGS" ]]; then
+          ship-test --flags "$FLAGS" ${{ inputs.test-args }}
+        else
+          ship-test ${{ inputs.test-args }}
+        fi

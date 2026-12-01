@@ -1,0 +1,85 @@
+name: Fastship Docs
+description: Build a documentation site with fastship and deploy it to GitHub Pages.
+
+inputs:
+  python-version:
+    description: Python version to install for rendering docs.
+    required: false
+    default: '3.13'
+  fastship:
+    description: Package specifier passed to `uv pip install --system` for fastship (pass `''` when building fastship itself).
+    required: false
+    default: 'fastship>=0.1.18'
+  install:
+    description: Shell command to install the project package before building docs (`auto` installs `.[dev]` when a `dev` extra exists, `.` when `pyproject.toml` exists, and skips otherwise; empty skips).
+    required: false
+    default: 'auto'
+  path:
+    description: Source directory or project root to build (defaults to `.`).
+    required: false
+    default: '.'
+  output:
+    description: Output directory to build into and deploy to GitHub Pages.
+    required: false
+    default: '_docs'
+  strict:
+    description: Fail the build if any unresolved document links are found (passes `--strict` to `ship-docs`).
+    required: false
+    default: 'true'
+  rust:
+    description: Install the stable Rust toolchain and configure sccache (`auto` enables when installing a package and `r2-url` is set or `Cargo.toml` exists; `true` or `false` overrides).
+    required: false
+    default: 'auto'
+  r2-url:
+    description: Optional Cloudflare R2 URL for sccache when Rust is enabled.
+    required: false
+    default: ''
+  enable-cache:
+    description: Enable the GitHub Actions cache for uv (`'auto'`, `'true'`, or `'false'`).
+    required: false
+    default: 'auto'
+
+outputs:
+  page_url:
+    description: Deployed GitHub Pages URL.
+    value: ${{ steps.deployment.outputs.page_url || steps.deployment_retry.outputs.page_url }}
+
+runs:
+  using: composite
+  steps:
+    - uses: AnswerDotAI/workflows/ship-setup@master
+      with:
+        python-version: ${{ inputs.python-version }}
+        fastship: ${{ inputs.fastship }}
+        install: ${{ inputs.install }}
+        rust: ${{ inputs.rust }}
+        r2-url: ${{ inputs.r2-url }}
+        enable-cache: ${{ inputs.enable-cache }}
+
+    - name: Build docs
+      shell: bash
+      env:
+        STRICT: ${{ inputs.strict }}
+      run: |
+        if [[ "$STRICT" == "true" ]]; then
+          ship-docs "${{ inputs.path }}" --output "${{ inputs.output }}" --strict
+        else
+          ship-docs "${{ inputs.path }}" --output "${{ inputs.output }}"
+        fi
+
+    - uses: actions/upload-pages-artifact@v5
+      with:
+        path: ${{ inputs.output }}
+
+    - id: deployment
+      uses: actions/deploy-pages@v5
+      continue-on-error: true
+
+    - name: Wait before deploy retry
+      if: steps.deployment.outcome == 'failure'
+      shell: bash
+      run: sleep 5
+
+    - id: deployment_retry
+      if: steps.deployment.outcome == 'failure'
+      uses: actions/deploy-pages@v5

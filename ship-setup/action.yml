@@ -1,0 +1,93 @@
+name: Fastship Setup
+description: Check out a repository, set up uv/Python (and Rust/sccache when needed), and install fastship and the project package.
+
+inputs:
+  python-version:
+    description: Python version to install.
+    required: false
+    default: '3.13'
+  fastship:
+    description: Package specifier passed to `uv pip install --system` for fastship (pass `''` when building or testing fastship itself).
+    required: false
+    default: 'fastship>=0.1.18'
+  install:
+    description: Shell command to install the project package (`auto` installs `.[dev]` when a `dev` extra exists, `.` when `pyproject.toml` exists, and skips otherwise; empty skips).
+    required: false
+    default: 'auto'
+  rust:
+    description: Install the stable Rust toolchain and configure sccache (`auto` enables when installing a package and `r2-url` is set or `Cargo.toml` exists; `true` or `false` overrides).
+    required: false
+    default: 'auto'
+  r2-url:
+    description: Optional Cloudflare R2 URL for sccache when Rust is enabled.
+    required: false
+    default: ''
+  enable-cache:
+    description: Enable the GitHub Actions cache for uv (`'auto'`, `'true'`, or `'false'`).
+    required: false
+    default: 'auto'
+  skip-checkout:
+    description: Skip repository checkout when the calling workflow checks out the repository itself.
+    required: false
+    default: 'false'
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/checkout@v7
+      if: inputs.skip-checkout != 'true'
+
+    - uses: AnswerDotAI/workflows/setup-uv@master
+      with:
+        python-version: ${{ inputs.python-version }}
+        enable-cache: ${{ inputs.enable-cache }}
+
+    - id: detect
+      shell: bash
+      env:
+        RUST_INPUT: ${{ inputs.rust }}
+        R2_URL: ${{ inputs.r2-url }}
+        INSTALL_INPUT: ${{ inputs.install }}
+      run: |
+        if [[ "$INSTALL_INPUT" == "" ]]; then
+          echo "install_mode=skip" >> "$GITHUB_OUTPUT"
+        elif [[ "$INSTALL_INPUT" != "auto" ]]; then
+          echo "install_mode=custom" >> "$GITHUB_OUTPUT"
+        elif [[ ! -f pyproject.toml ]]; then
+          echo "install_mode=skip" >> "$GITHUB_OUTPUT"
+        elif python3 -c "import pathlib, sys, tomllib; sys.exit(0 if 'dev' in tomllib.loads(pathlib.Path('pyproject.toml').read_text()).get('project', {}).get('optional-dependencies', {}) else 1)"; then
+          echo "install_mode=dev" >> "$GITHUB_OUTPUT"
+        else
+          echo "install_mode=pkg" >> "$GITHUB_OUTPUT"
+        fi
+        if [[ "$RUST_INPUT" == "true" || ( "$RUST_INPUT" == "auto" && "$INSTALL_INPUT" != "" && ( -n "$R2_URL" || ( -f Cargo.toml && -f pyproject.toml ) ) ) ]]; then
+          echo "rust=true" >> "$GITHUB_OUTPUT"
+        else
+          echo "rust=false" >> "$GITHUB_OUTPUT"
+        fi
+
+    - uses: dtolnay/rust-toolchain@stable
+      if: steps.detect.outputs.rust == 'true'
+
+    - uses: AnswerDotAI/workflows/sccache@master
+      if: steps.detect.outputs.rust == 'true'
+      with:
+        r2-url: ${{ inputs.r2-url }}
+
+    - name: Install fastship and package
+      shell: bash
+      env:
+        FASTSHIP: ${{ inputs.fastship }}
+        MODE: ${{ steps.detect.outputs.install_mode }}
+      run: |
+        set -f
+        case "$MODE" in
+          dev) uv pip install --system ${FASTSHIP:+$FASTSHIP} -e '.[dev]' ;;
+          pkg) uv pip install --system ${FASTSHIP:+$FASTSHIP} -e . ;;
+          skip|custom) if [[ -n "$FASTSHIP" ]]; then uv pip install --system $FASTSHIP; fi ;;
+        esac
+
+    - name: Install package (custom)
+      if: steps.detect.outputs.install_mode == 'custom'
+      shell: bash
+      run: ${{ inputs.install }}
